@@ -997,10 +997,15 @@ begin
         HTTPHelper.Free;
       end;
 
-      // Validate response length (should be 48 bytes: 16 remote seed + 32 server hash)
-      if ResponseStream.Size < 48 then
+      // Validate response length (must be EXACTLY 48 bytes: 16 remote seed + 32 server
+      // hash) - a non-KLAP response (e.g. a generic HTML error/status stub from a
+      // device whose firmware isn't answering this endpoint as expected) can easily
+      // be >= 48 bytes by coincidence, so "at least 48" silently let garbage through
+      // to be sliced up as if it were real seed/hash bytes - producing a confusing
+      // downstream "hash validation failed" instead of surfacing the real problem here.
+      if ResponseStream.Size <> 48 then
       begin
-        StatusText := 'Invalid response length: ' + IntToStr(Length(ResponseData)) + ' (expected 48)';
+        StatusText := 'Invalid response length: ' + IntToStr(ResponseStream.Size) + ' (expected exactly 48)';
         Exit;
       end;
 
@@ -1416,13 +1421,6 @@ begin
   finally
     RequestStream.Free;
     ResponseStream.Free;
-  end;
-  try
-  except
-    on E: Exception do
-    begin
-      StatusText := StatusText + #13#10 + 'Unxepected error from SendCommand: ' + E.Message;
-    end;
   end;
 end;
 
